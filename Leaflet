@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Geoespacial GCS</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <style>
+        
+        #map {
+            height: 100vh;
+            width: 100%;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+    
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+    <script>
+       
+        const map = L.map('map').setView([-15.7801, -47.9292], 5);
+        
+       
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        
+        async function carregarDadosGeoespaciais() {
+            const apiEndpoint = '/api/dados-geoespaciais'; 
+            console.log(`Buscando dados em: ${apiEndpoint}`);
+
+            try {
+                
+                const response = await fetch(apiEndpoint);
+                
+                if (!response.ok) {
+                    throw new Error(`Erro de rede: ${response.status}`);
+                }
+
+                
+                const geoJsonData = await response.json(); 
+                
+                
+                if (!geoJsonData || geoJsonData.features.length === 0) {
+                    console.log("Nenhum dado GeoJSON encontrado.");
+                    return;
+                }
+
+                console.log(`Dados carregados: ${geoJsonData.features.length} feições.`);
+
+                
+                L.geoJSON(geoJsonData, {
+                   
+                    style: function (feature) {
+                        return { 
+                            color: '#ff7800', 
+                            weight: 3,         
+                            opacity: 0.8,     
+                            fillOpacity: 0.4   
+                        };
+                    },
+                    
+                    onEachFeature: function (feature, layer) {
+                        if (feature.properties) {
+                            
+                            let popupContent = `
+                                <h3>Detalhes</h3>
+                                <ul>
+                                    ${Object.entries(feature.properties).map(([key, value]) => `
+                                        <li><strong>${key}:</strong> ${value}</li>
+                                    `).join('')}
+                                </ul>
+                            `;
+                            layer.bindPopup(popupContent);
+                        }
+                    },
+                    
+                    pointToLayer: function (feature, latlng) {
+                        return L.circleMarker(latlng, {
+                            radius: 6,
+                            fillColor: "#ff0000",
+                            color: "#000",
+                            weight: 1,
+                            opacity: 1,
+                            fillOpacity: 0.8
+                        });
+                    }
+
+                }).addTo(map);
+
+                
+                const bounds = L.geoJSON(geoJsonData).getBounds();
+                if (bounds.isValid()) {
+                    map.fitBounds(bounds);
+                }
+
+            } catch (error) {
+                console.error("Erro ao carregar dados geoespaciais:", error);
+                alert(`Não foi possível carregar os dados. Verifique a API. Erro: ${error.message}`);
+            }
+        }
+
+       
+        carregarDadosGeoespaciais();
+    </script>
+</body>
+</html>
